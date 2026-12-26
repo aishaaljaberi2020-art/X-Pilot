@@ -17,7 +17,7 @@ SYSTEM_PROMPT = """
 def generate_tweet(topic: str) -> str:
     ai_client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
     response = ai_client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
         contents=f"اكتب تغريدة حوارية محايدة حول الموضوع الاجتماعي التالي في الإمارات: {topic}",
         config=types.GenerateContentConfig(
             system_instruction=SYSTEM_PROMPT,
