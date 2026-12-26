@@ -54,7 +54,7 @@ def send_to_buffer(text: str):
     """
 
     response = requests.post(
-        "https://buffer.com",
+        "https://api.buffer.com",
         headers={
             "Content-Type": "application/json",
             "Authorization": f"Bearer {buffer_token}",
