@@ -2,8 +2,8 @@ name: Run UAE Social X Agent
 
 on:
   schedule:
-    - cron: '0 16 * * *'  # 8:00 مساءً بتوقيت الإمارات
-  workflow_dispatch:
+    - cron: '0 16 * * *'  # يعمل يوميًا الساعة 8:00 مساءً بتوقيت الإمارات
+  workflow_dispatch:       # يسمح بالتشغيل اليدوي الفوري للتجربة
 
 jobs:
   publish-post:
@@ -22,13 +22,22 @@ jobs:
 
       - name: Run Agent
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          PUBLISHER_WEBHOOK_URL: ${{ secrets.PUBLISHER_WEBHOOK_URL }}
-        run: python main.py
+          GEMINI_API_KEY: ${{ secrets.Gapi }}
+          BUFFER_API: ${{ secrets.BUFFER_API }}
+          BUFFER_CHANNEL_ID: ${{ secrets.BUFFER_CHANNEL_ID }}
+        run: |
+          FILE_PATH=$(find . -name "main.py*" | head -n 1)
+          if [ -z "$FILE_PATH" ]; then
+            echo "خطأ: لم يتم العثور على ملف main.py في أي مكان بالمستودع!"
+            ls -la
+            exit 1
+          fi
+          echo "تم العثور على الملف وتشغيله من المسار: $FILE_PATH"
+          python "$FILE_PATH"
 
       - name: Commit updated topics list
         run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
-          git add topics.txt
+          git add -A
           git diff --quiet && git diff --staged --quiet || (git commit -m "Update posted topics" && git push)
