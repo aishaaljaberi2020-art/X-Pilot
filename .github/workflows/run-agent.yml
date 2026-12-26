@@ -5,6 +5,9 @@ on:
     - cron: '0 16 * * *'  # يعمل يوميًا الساعة 8:00 مساءً بتوقيت الإمارات
   workflow_dispatch:       # يسمح بالتشغيل اليدوي الفوري للتجربة
 
+permissions:
+  contents: write
+
 jobs:
   publish-post:
     runs-on: ubuntu-latest
@@ -25,18 +28,11 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.Gapi }}
           BUFFER_API: ${{ secrets.BUFFER_API }}
           BUFFER_CHANNEL_ID: ${{ secrets.BUFFER_CHANNEL_ID }}
-        run: |
-          MAIN_FILE=$(find . -maxdepth 2 -name "main.p*y" | head -n 1)
-          if [ -z "$MAIN_FILE" ]; then
-            echo "خطأ: لم يتم العثور على ملف بايثون في المستودع"
-            ls -la
-            exit 1
-          fi
-          python "$MAIN_FILE"
+        run: python main.py
 
       - name: Commit updated topics list
         run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
-          git add -A
+          git add topics.txt
           git diff --quiet && git diff --staged --quiet || (git commit -m "Update posted topics" && git push)
