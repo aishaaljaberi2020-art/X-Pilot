@@ -15,7 +15,7 @@ SYSTEM_PROMPT = """
 """
 
 def generate_tweet(topic: str) -> str:
-    ai_client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+    ai_client = genai.Client(api_key=os.environ["Gapi"])
     response = ai_client.models.generate_content(
         model="gemini-2.5-flash",
         contents=f"اكتب تغريدة حوارية محايدة حول الموضوع الاجتماعي التالي في الإمارات: {topic}",
@@ -26,11 +26,80 @@ def generate_tweet(topic: str) -> str:
     )
     return response.text.strip()[:275]
 
-def send_to_publisher(text: str):
-    webhook_url = os.environ["PUBLISHER_WEBHOOK_URL"]
-    payload = {"text": text}
-    response = requests.post(webhook_url, json=payload, timeout=15)
+def get_x_channel_id(headers: dict) -> str:
+    query = """
+    query GetChannels {
+      account {
+        organizations {
+          channels {
+            id
+            service
+          }
+        }
+      }
+    }
+    """
+    res = requests.post("https://buffer.com", headers=headers, json={"query": query}, timeout=15)
+    res.raise_for_status()
+    data = res.json()
+    
+    orgs = data.get("data", {}).get("account", {}).get("organizations", [])
+    for org in orgs:
+        for ch in org.get("channels", []):
+            if ch.get("service") in ("twitter", "x"):
+                return ch["id"]
+    raise RuntimeError("لم يتم العثور على قناة X مربوطة في حساب Buffer الخاص بك.")
+
+def send_to_buffer(text: str):
+    buffer_token = os.environ["BUFFER_API"]
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {buffer_token}",
+    }
+
+    channel_id = get_x_channel_id(headers)
+
+    mutation = """
+    mutation CreatePost($text: String!, $channelId: ChannelId!) {
+      createPost(
+        input: {
+          text: $text
+          channelId: $channelId
+          schedulingType: automatic
+          mode: addToQueue
+        }
+      ) {
+        ... on PostActionSuccess {
+          post {
+            id
+            text
+          }
+        }
+        ... on MutationError {
+          message
+        }
+      }
+    }
+    """
+
+    response = requests.post(
+        "https://buffer.com",
+        headers=headers,
+        json={
+            "query": mutation,
+            "variables": {"text": text, "channelId": channel_id},
+        },
+        timeout=15,
+    )
     response.raise_for_status()
+    result = response.json()
+
+    if "errors" in result:
+        raise RuntimeError(f"Buffer GraphQL Error: {result['errors']}")
+
+    create_data = result.get("data", {}).get("createPost", {})
+    if "message" in create_data:
+        raise RuntimeError(f"Buffer Mutation Error: {create_data['message']}")
 
 def main():
     topics_file = "topics.txt"
@@ -46,10 +115,11 @@ def main():
         return
 
     current_topic = topics[0]
+    print(f"جاري صياغة تغريدة حول: {current_topic}")
+
     tweet_text = generate_tweet(current_topic)
-    
-    send_to_publisher(tweet_text)
-    print(f"تم الإرسال لأداة النشر بنجاح:\n{tweet_text}")
+    send_to_buffer(tweet_text)
+    print(f"تمت إضافة التغريدة إلى Buffer بنجاح:\n{tweet_text}")
 
     with open(topics_file, "w", encoding="utf-8") as f:
         f.write("\n".join(topics[1:]))
