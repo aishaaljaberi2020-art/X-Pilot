@@ -26,14 +26,13 @@ jobs:
           BUFFER_API: ${{ secrets.BUFFER_API }}
           BUFFER_CHANNEL_ID: ${{ secrets.BUFFER_CHANNEL_ID }}
         run: |
-          FILE_PATH=$(find . -name "main.py*" | head -n 1)
-          if [ -z "$FILE_PATH" ]; then
-            echo "خطأ: لم يتم العثور على ملف main.py في أي مكان بالمستودع!"
+          MAIN_FILE=$(find . -maxdepth 2 -name "main.p*y" | head -n 1)
+          if [ -z "$MAIN_FILE" ]; then
+            echo "خطأ: لم يتم العثور على ملف بايثون في المستودع"
             ls -la
             exit 1
           fi
-          echo "تم العثور على الملف وتشغيله من المسار: $FILE_PATH"
-          python "$FILE_PATH"
+          python "$MAIN_FILE"
 
       - name: Commit updated topics list
         run: |
